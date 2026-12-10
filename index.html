@@ -49,6 +49,7 @@ select{width:100%;background:var(--card);color:var(--tx);border:1px solid var(--
   <h1>🇬🇧 Unit 2 + Unit 4 — карточки</h1>
   <div class="tabs">
     <button data-tab="train" class="on">Тренировка</button>
+    <button data-tab="exam">🎲 Билет</button>
     <button data-tab="list">Шпора</button>
     <button data-tab="help">Как учить</button>
   </div>
@@ -67,6 +68,23 @@ select{width:100%;background:var(--card);color:var(--tx);border:1px solid var(--
     <div class="bar" id="bar"></div>
     <div class="stats" id="stats"></div>
     <div id="stage"></div>
+  </section>
+
+  <section id="exam" hidden>
+    <div class="card">
+      <div class="small">Как на зачёте: случайный вопрос из всех 72, без подсказок. Ответь вслух за 1–2 минуты, потом сверься.</div>
+      <div class="hints"><button id="draw" class="b-ok">🎲 Вытянуть билет</button></div>
+      <div id="ticket"></div>
+    </div>
+    <div class="card help" style="margin-top:10px">
+      <b>Как не утонуть на одном вопросе:</b>
+      <ul>
+        <li>Начинай со слов из самого вопроса: «Higher education in the UK is known for…»</li>
+        <li>Дальше 2–3 факта из ответа: цифры, имена, даты. Именно их и спросят.</li>
+        <li>Если препод просит подробнее, добавь пример или «For example…» / «That is why…».</li>
+        <li>Забыл точную фразу — говори своими словами. Важны факты, а не дословный текст.</li>
+      </ul>
+    </div>
   </section>
 
   <section id="list" hidden></section>
@@ -108,7 +126,7 @@ $('#theme').innerHTML = '<option value="">Все темы (' + CARDS.length + ')
 
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
-  ['train', 'list', 'help'].forEach(id => $('#' + id).hidden = id !== b.dataset.tab);
+  ['train', 'exam', 'list', 'help'].forEach(id => $('#' + id).hidden = id !== b.dataset.tab);
   $('#grade').hidden = b.dataset.tab !== 'train' || !cur;
   if (b.dataset.tab === 'list') renderList();
 });
@@ -178,9 +196,9 @@ function render() {
   $('#stage').innerHTML = h;
 }
 function hint() { shown++; render(); }
-function say() {
+function say(txt) {
   speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(cur.en); u.lang = 'en-GB'; u.rate = .9;
+  const u = new SpeechSynthesisUtterance(txt || cur.en); u.lang = 'en-GB'; u.rate = .9;
   speechSynthesis.speak(u);
 }
 
@@ -207,6 +225,20 @@ function renderList() {
   }
   $('#list').innerHTML = h + '</div>';
 }
+
+let tTimer = null, tCard = null, tLast = [];
+$('#draw').onclick = () => {
+  let c; do { c = CARDS[Math.random() * CARDS.length | 0]; } while (tLast.includes(c.id) && tLast.length < CARDS.length);
+  tLast = [c.id, ...tLast].slice(0, 20); tCard = c;
+  const t0 = Date.now(); clearInterval(tTimer);
+  $('#ticket').innerHTML = `<div class="block"><div class="meta"><span>${c.theme.replace(/^Theme /, '')} · №${c.n}${c.video ? ' · <span class="vid">🎬 видео</span>' : ''}</span><span id="tt">0:00</span></div>
+    <div class="q">${esc(c.q)}</div>
+    <div class="hints"><button id="treveal">👀 Сверить ответ</button></div><div id="tans"></div></div>`;
+  tTimer = setInterval(() => { const s = (Date.now() - t0) / 1000 | 0; const el = $('#tt'); if (el) el.textContent = (s / 60 | 0) + ':' + String(s % 60).padStart(2, '0'); }, 500);
+  $('#treveal').onclick = () => { clearInterval(tTimer);
+    $('#tans').innerHTML = `<div class="block"><div class="en">${esc(c.en)}</div><div class="ru" style="margin-top:6px">${esc(c.ru)}</div>
+      <div class="hints"><button onclick="say(tCard.en)">🔊 Озвучить</button></div></div>`; };
+};
 
 $('#reset').onclick = () => { if (confirm('Точно сбросить весь прогресс?')) { st = {}; save(); start(); } };
 document.addEventListener('keydown', e => {
